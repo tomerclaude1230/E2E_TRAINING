@@ -41,7 +41,7 @@ const SITE = {
     studyPath: [
       "linux", "clos", "bgp", "evpn", "vxlan", "rdma", "nccl", "benchmarking",
       "gnmi", "telemetry", "apstra", "rest-api", "postgresql", "docker",
-      "pytest", "kubernetes", "vscode", "ai-agents", "use-cases"
+      "pytest", "playwright", "kubernetes", "vscode", "ai-agents", "use-cases"
     ],
     /* E2E flow: user action in the UI/API down to the fabric, then the verified result */
     e2ePath: [
@@ -68,24 +68,24 @@ const SITE = {
       category: "Testing",
       purpose: "Python test framework for readable, data-driven E2E tests.",
       overview: [
-        "Tests are plain functions named test_* in test_*.py files.",
+        "pytest drives API, DB and Kubernetes checks; Playwright drives the UI.",
+        "One test can join an action, UI check and backend check.",
+        "Async ACO jobs must be polled until they finish, not assumed done.",
+        "Every test must clean up what it creates.",
         "Fixtures provide shared setup and teardown for tests.",
-        "Fixture scope sets lifetime: function, module, or session.",
-        "parametrize runs one test against many input sets.",
-        "Markers tag tests for selection, skipping, or expected failure.",
-        "HTML or Allure reports become your QA evidence."
+        "Markers tag tests for selection, skipping, or expected failure."
       ],
       definitions: [
         { term: "Fixture", def: "Function that prepares a resource for a test and cleans it up after." },
         { term: "Scope", def: "How long a fixture lives: function (default), class, module, package or session." },
         { term: "conftest.py", def: "File where shared fixtures and hooks live; pytest loads it automatically." },
-        { term: "yield fixture", def: "Code before yield is setup; code after yield is teardown." },
+        { term: "teardown", def: "Cleanup code that runs after a test; removes what the test created." },
         { term: "parametrize", def: "@pytest.mark.parametrize runs a test once per set of arguments." },
-        { term: "Marker", def: "Label like @pytest.mark.smoke used to select (-m) or skip tests." },
+        { term: "pytest.mark", def: "Decorator label such as smoke or api, used to select (-m) or skip tests." },
         { term: "AAA", def: "Arrange-Act-Assert: prepare data, do one action, check the result." },
-        { term: "Assert rewriting", def: "pytest shows both sides of a failed plain assert statement." },
-        { term: "pytest-html", def: "Plugin that writes a self-contained HTML test report." },
-        { term: "Allure", def: "Reporting framework with steps, attachments and history; uses allure-pytest." }
+        { term: "Async job", def: "Long-running ACO task that returns a job ID and finishes later." },
+        { term: "Idempotent", def: "Repeating the same call gives the same final state, with no duplicates." },
+        { term: "Reports", def: "pytest-html (single HTML file) or Allure (steps, attachments, history)." }
       ],
       commands: [
         {
@@ -122,6 +122,12 @@ def test_vni_created(api, vni):
     assert r.status_code == 201`
         },
         {
+          title: "Selection and stop rules",
+          code: `pytest -k "qos" -v                  # run tests whose name matches qos
+pytest -m "api and not ui"          # API tests only, skip browser tests
+pytest --maxfail=1 -x               # stop at the first failure`
+        },
+        {
           title: "Register markers (pytest.ini)",
           code: `[pytest]
 markers =
@@ -133,17 +139,16 @@ addopts = -ra --strict-markers`
       diagramId: "pytest-pyramid",
       diagramCaption: "Test pyramid: many fast unit tests, fewer component/API tests, few slow E2E tests.",
       e2e: [
-        "Layer: test harness that drives the whole E2E chain.",
-        "Triggers UI/API actions, then checks ACO, PostgreSQL and fabric.",
+        "Layer: backend and cross-layer glue across the E2E chain.",
+        "Checks that the UI action, DB row and fabric state agree.",
         "Session fixtures hold API clients, DB connections, gNMI targets.",
         "One report collects evidence from every layer."
       ],
       checklist: [
-        "Each test follows Arrange-Act-Assert and checks one behavior",
-        "Fixtures clean up created objects in teardown",
-        "Markers registered and --strict-markers enabled",
-        "Parametrized test IDs are readable in the report",
-        "HTML or Allure report attached to the test run"
+        "Each test cleans up the resources it created",
+        "Async jobs are polled with a timeout",
+        "DB state is checked before and after cleanup",
+        "Kubernetes pods are ready before tests start"
       ],
       sources: [
         { title: "pytest documentation", url: "https://docs.pytest.org/en/stable/" },
@@ -155,6 +160,76 @@ addopts = -ra --strict-markers`
     },
 
     /* ------------------------------------------------------------ 3 */
+    {
+      id: "playwright",
+      title: "Playwright UI",
+      accent: "#a3e635",
+      category: "Testing",
+      purpose: "Automate the web UI so each test checks the same action a user takes.",
+      overview: [
+        "Browser automation drives the real web UI.",
+        "Locators find elements by role, label or text.",
+        "Auto-waiting retries actions until elements are ready.",
+        "Traces and screenshots capture evidence on failure.",
+        "pytest-playwright pairs browser tests with pytest fixtures."
+      ],
+      definitions: [
+        { term: "Locator", def: "Reference to an element that Playwright finds again before each action." },
+        { term: "get_by_role", def: "Finds elements by accessible role and name, for example a Save button." },
+        { term: "Auto-waiting", def: "Actions wait until the element is visible, enabled and stable." },
+        { term: "expect", def: "Assertion that retries until the condition holds or times out." },
+        { term: "Browser context", def: "Isolated session with its own cookies and storage, like a fresh profile." },
+        { term: "Storage state", def: "Saved login cookies and storage, reused so tests skip the login step." },
+        { term: "Trace", def: "Recorded actions, DOM snapshots and network calls for debugging a failure." },
+        { term: "Headless", def: "Runs the browser without a visible window, typical for CI runs." }
+      ],
+      commands: [
+        {
+          title: "Install and run",
+          code: `pip install pytest-playwright
+playwright install chromium
+pytest --browser chromium -m ui -v`
+        },
+        {
+          title: "Evidence on failure",
+          code: `pytest --tracing retain-on-failure --screenshot only-on-failure
+playwright show-trace <trace.zip>        # open the recorded trace`
+        },
+        {
+          title: "Login test with locators and expect",
+          code: `from playwright.sync_api import expect
+
+def test_login(page):
+    page.goto("https://<ui-host>/login")
+    page.get_by_label("Username").fill("<user>")
+    page.get_by_label("Password").fill("<password>")
+    page.get_by_role("button", name="Sign in").click()
+    expect(page.get_by_role("heading", name="Dashboard")).to_be_visible()`
+        }
+      ],
+      diagramId: "playwright-flow",
+      diagramCaption: "A pytest test drives the browser through locators, then expect checks the result. Failures keep a trace and screenshot.",
+      e2e: [
+        "Layer: UI, the first layer of the E2E chain.",
+        "Runs the action a user takes in the browser.",
+        "Then pytest checks the API, database and fabric state.",
+        "Failures keep a trace and screenshot as evidence."
+      ],
+      checklist: [
+        "Login, form submit and reload keep the expected state",
+        "Status badges and tables match API and DB values",
+        "Error banners appear for invalid input",
+        "Role-based access hides restricted actions"
+      ],
+      sources: [
+        { title: "Playwright for Python: intro", url: "https://playwright.dev/python/docs/intro" },
+        { title: "Playwright: locators", url: "https://playwright.dev/python/docs/locators" },
+        { title: "Playwright: auto-waiting (actionability)", url: "https://playwright.dev/python/docs/actionability" },
+        { title: "Playwright: trace viewer", url: "https://playwright.dev/python/docs/trace-viewer" },
+        { title: "Playwright: test runners (pytest-playwright)", url: "https://playwright.dev/python/docs/test-runners" }
+      ]
+    },
+
     {
       id: "docker",
       title: "Docker & Testcontainers",

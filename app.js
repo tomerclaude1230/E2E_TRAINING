@@ -175,6 +175,26 @@ const DIAGRAMS = (() => {
     D["pytest-pyramid"] = d.svg(760, 334, "Test pyramid: unit, component/API and E2E tests", b);
   }
 
+  /* ---------- Playwright UI flow ---------- */
+  {
+    const d = mk("playwright-flow");
+    let b = "";
+    b += d.box(20, 50, 150, 70, "PYTEST TEST", ["@pytest.mark.ui", "fixture: page"], "bxf");
+    b += d.box(205, 50, 150, 70, "BROWSER CONTEXT", ["isolated session", "storage state"]);
+    b += d.box(390, 50, 150, 70, "WEB UI", ["locators · actions", "auto-waiting"]);
+    b += d.box(575, 50, 165, 70, "EXPECT", ["assert visible", "retries until timeout"]);
+    b += d.line(170, 85, 203, 85);
+    b += d.line(355, 85, 388, 85);
+    b += d.line(540, 85, 573, 85);
+    b += d.path("M655,120 L655,165 L95,165 L95,122", "ln lnd", true);
+    b += d.tag(296, 186, "then pytest checks API · DB · fabric state", "tl");
+    b += d.box(205, 214, 150, 56, "TRACE", "on failure", "bxm");
+    b += d.box(390, 214, 150, 56, "SCREENSHOT", "on failure", "bxm");
+    b += d.line(465, 120, 465, 212, "lnm", false);
+    b += d.text(380, 296, "evidence kept for every failed UI step", "ts");
+    D["playwright-flow"] = d.svg(760, 310, "Playwright UI test flow: pytest test, browser context, web UI, expect assertions, trace and screenshot evidence", b);
+  }
+
   /* ---------- Docker & Testcontainers ---------- */
   {
     const d = mk("docker-network");
