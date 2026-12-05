@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>E2E QA // ACO &amp; AI Fabric Study Hub</title>
+  <meta name="description" content="Study hub for an E2E QA engineer testing ACO and the AI fabric it manages.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="data.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#panels">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <h1 class="site-title"><span class="title-prefix">E2E QA</span> <span class="title-sep">//</span> ACO &amp; AI FABRIC STUDY HUB</h1>
+      <div class="search-wrap" role="search">
+        <label for="search" class="visually-hidden">Search the active tab</label>
+        <input id="search" type="search" placeholder="Search this tab…" autocomplete="off" spellcheck="false" aria-describedby="search-status">
+        <span id="search-status" class="search-status" aria-live="polite"></span>
+      </div>
+    </div>
+    <div class="scanline" aria-hidden="true"></div>
+    <nav class="tabbar-wrap" aria-label="Study topics">
+      <div id="tablist" class="tablist" role="tablist" aria-label="Study topics"></div>
+    </nav>
+  </header>
+  <main id="panels" class="panels" tabindex="-1"></main>
+  <footer class="site-footer">
+    <p>Study draft for personal learning. Generic examples only. No customer data.</p>
+  </footer>
+  <noscript><p class="noscript">This study hub needs JavaScript enabled.</p></noscript>
+</body>
+</html>
